@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GRID // SCHEDULE — Tactical Gamified Productivity OS</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Space Grotesk & JetBrains Mono & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#07090d',
+                            900: '#0d1117',
+                            800: '#151b24',
+                            700: '#212936',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Dynamic Theme CSS Variables */
+        :root {
+            --accent: #06b6d4;
+            --accent-rgb: 6, 182, 212;
+            --accent-contrast: #05080c;
+            --accent-soft: rgba(6, 182, 212, 0.14);
+            --accent-glow: rgba(6, 182, 212, 0.32);
+        }
+
+        [data-theme="crimson"] {
+            --accent: #ef4444;
+            --accent-rgb: 239, 68, 68;
+            --accent-contrast: #ffffff;
+            --accent-soft: rgba(239, 68, 68, 0.15);
+            --accent-glow: rgba(239, 68, 68, 0.35);
+        }
+
+        [data-theme="matrix"] {
+            --accent: #10b981;
+            --accent-rgb: 16, 185, 129;
+            --accent-contrast: #04100a;
+            --accent-soft: rgba(16, 185, 129, 0.15);
+            --accent-glow: rgba(16, 185, 129, 0.35);
+        }
+
+        [data-theme="stealth"] {
+            --accent: #e4e4e7;
+            --accent-rgb: 228, 228, 231;
+            --accent-contrast: #09090b;
+            --accent-soft: rgba(228, 228, 231, 0.14);
+            --accent-glow: rgba(228, 228, 231, 0.25);
+        }
+
+        /* Theme Utility Classes */
+        .theme-text { color: var(--accent); }
+        .theme-bg { background-color: var(--accent); color: var(--accent-contrast); }
+        .theme-bg-soft { background-color: var(--accent-soft); }
+        .theme-border { border-color: var(--accent); }
+        .theme-glow { box-shadow: 0 0 18px var(--accent-glow); }
+        .theme-focus:focus { border-color: var(--accent); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #07090d;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #212936;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        /* Tactical Grid Background */
+        .tactical-bg {
+            background-color: #07090d;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(var(--accent-rgb), 0.08), transparent 55%),
+                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            background-size: 100% 100%, 28px 28px, 28px 28px;
+        }
+
+        /* Glassmorphic Panel */
+        .glass-panel {
+            background: rgba(13, 17, 23, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Boss Fight / Main Quest Card Styling */
+        .boss-card {
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.28), inset 0 0 12px rgba(245, 158, 11, 0.12);
+            border-color: #f59e0b !important;
+        }
+
+        /* Time grid row height */
+        .hour-row {
+            height: 60px; /* 1 hour = 60px (1px per minute!) */
+        }
+
+        /* Event card interaction */
+        .event-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+        .event-card:hover {
+            transform: translateY(-1px) scale(1.01);
+            z-index: 25 !important;
+            filter: brightness(1.12);
+        }
+
+        @keyframes pulse-fast {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+        .animate-pulse-fast {
+            animation: pulse-fast 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="tactical-bg text-slate-200 font-sans antialiased selection:bg-white/20 selection:text-white overflow-x-hidden">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main App Container -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/75 z-30 hidden lg:hidden backdrop-blur-sm"></div>
+
+        <!-- LEFT SIDEBAR -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 xl:w-80 glass-panel border-r border-slate-800/80 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out overflow-y-auto">
+            <div class="p-4 sm:p-5 space-y-5">
+                <!-- Brand Header -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-lg theme-bg flex items-center justify-center shadow-lg theme-glow transition-all">
+                            <i data-lucide="crosshair" class="w-5 h-5 stroke-[2.5]"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-display font-bold text-lg tracking-wider text-white leading-none">GRID <span class="theme-text">//</span> SCHED</h1>
+                            <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400">Tactical OS v3.0</span>
+                        </div>
+                    </div>
+                    <button onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Search Bar -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="renderSchedule()" placeholder="Cari misi, lokasi, catatan..." 
+                        class="w-full bg-obsidian-950/90 border border-slate-800 theme-focus rounded-lg pl-9 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 outline-none transition-colors">
+                </div>
+
+                <!-- Weekly Balance Radar Chart (Spider Chart) -->
+                <div class="bg-obsidian-950/70 border border-slate-800/90 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-mono uppercase tracking-wider text-slate-300 font-semibold flex items-center gap-1.5">
+                            <i data-lucide="radar" class="w-3.5 h-3.5 theme-text"></i> Weekly Balance
+                        </span>
+                        <span id="total-hours-badge" class="text-[10px] font-mono text-slate-400">0.0 Jam</span>
+                    </div>
+                    <div class="flex justify-center items-center my-1">
+                        <canvas id="radar-chart" width="230" height="175" class="max-w-full"></canvas>
+                    </div>
+                </div>
+
+                <!-- Mini Calendar Widget -->
+                <div class="bg-obsidian-950/60 border border-slate-800/80 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span id="mini-cal-month" class="font-display font-semibold text-xs text-white tracking-wide">Desember 2026</span>
+                        <div class="flex gap-1">
+                            <button onclick="changeMiniMonth(-1); playSound('click')" class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors">
+                                <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="changeMiniMonth(1); playSound('click')" class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors">
+                                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-7 text-center text-[10px] font-mono text-slate-500 mb-1">
+                        <span>SN</span><span>SL</span><span>RB</span><span>KM</span><span>JM</span><span>SB</span><span>MG</span>
+                    </div>
+                    <div id="mini-cal-grid" class="grid grid-cols-7 gap-1 text-center text-[11px] font-mono">
+                        <!-- Mini calendar days injected by JS -->
+                    </div>
+                </div>
+
+                <!-- Category Filters -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Sektor Operasi</span>
+                        <button onclick="resetFilters(); playSound('click')" class="text-[11px] theme-text hover:underline">Reset</button>
+                    </div>
+                    <div class="space-y-1.5" id="category-filters">
+                        <!-- Injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Pomodoro Focus Timer Widget -->
+                <div class="bg-gradient-to-b from-obsidian-800/80 to-obsidian-950/90 border border-slate-800 rounded-xl p-3.5 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full theme-bg animate-pulse"></span>
+                            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-300 font-semibold">Focus Timer</span>
+                        </div>
+                        <span id="pomo-mode-badge" class="text-[10px] font-mono px-2 py-0.5 rounded theme-bg-soft theme-text border border-white/10">DEEP WORK</span>
+                    </div>
+                    
+                    <div class="text-center my-2">
+                        <div id="pomo-display" class="font-mono text-3xl font-extrabold tracking-wider text-white">25:00</div>
+                        <p id="pomo-status-text" class="text-[11px] text-slate-400 mt-0.5">Siap untuk sesi fokus</p>
+                    </div>
+
+                    <div class="flex items-center justify-center gap-2">
+                        <button id="pomo-toggle-btn" onclick="togglePomodoro()" class="flex-1 theme-bg font-bold text-xs py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all hover:brightness-110">
+                            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                            <span>Mulai</span>
+                        </button>
+                        <button onclick="resetPomodoro(); playSound('click')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors" title="Reset Timer">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="switchPomodoroMode(); playSound('click')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors" title="Ganti Mode (25m / 5m)">
+                            <i data-lucide="coffee" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Big Event Countdown Widget -->
+                <div class="bg-obsidian-950/80 border border-amber-500/30 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-mono uppercase tracking-wider text-amber-400 flex items-center gap-1 font-semibold">
+                            <i data-lucide="flame" class="w-3.5 h-3.5"></i> Target Utama
+                        </span>
+                        <button onclick="editCountdown(); playSound('click')" class="text-[10px] text-slate-400 hover:text-white underline">Ubah</button>
+                    </div>
+                    <h4 id="countdown-title" class="font-display font-bold text-sm text-white truncate">Turnamen Basket Antar Kampus</h4>
+                    <div class="mt-1.5 flex items-baseline justify-between">
+                        <span id="countdown-days" class="font-mono text-xl font-extrabold text-amber-400">H-12</span>
+                        <span id="countdown-date-label" class="text-[11px] font-mono text-slate-400">13 Des 2026</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar Footer: Weekly Progress -->
+            <div class="p-4 border-t border-slate-800/80 bg-obsidian-950/60">
+                <div class="flex justify-between text-xs mb-1.5">
+                    <span class="text-slate-400">Misi Minggu Ini</span>
+                    <span id="progress-text" class="font-mono font-bold text-emerald-400">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full theme-bg transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="flex-1 flex flex-col min-w-0">
+            
+            <!-- GAMIFICATION & TELEMETRY HUD BAR -->
+            <div class="bg-obsidian-950/95 border-b border-slate-800/90 px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+                
+                <!-- Left: EXP Bar, Level Rank & Daily ak -->
+                <div class="flex items-center gap-3 sm:gap-5 flex-wrap">
+                    <!-- Rank & Level -->
+                    <div class="flex items-center gap-2.5">
+                        <div class="px-2 py-0.5 rounded font-mono font-extrabold text-[11px] theme-bg shadow theme-glow">
+                            LVL <span id="hud-level">1</span>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="hud-rank" class="font-display font-bold text-white tracking-wide text-xs uppercase">ROOKIE</span>
+                                <span class="font-mono text-[10px] text-slate-400"><span id="hud-exp">0</span> / <span id="hud-next-exp">100</span> EXP</span>
+                            </div>
+                            <div class="w-28 sm:w-36 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                                <div id="hud-exp-bar" class="h-full theme-bg transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Daily Streak Counter -->
+                    <div class="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg" title="Hari berturut-turut menyelesaikan jadwal">
+                        <i data-lucide="flame" class="w-4 h-4 text-amber-400 fill-amber-400/40 animate-pulse"></i>
+                        <span class="font-mono font-bold text-amber-300"><span id="hud-streak">0</span> DAY STREAK</span>
+                    </div>
+
+                    <!-- Dynamic System Status Banner -->
+                    <div id="status-banner" class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold tracking-wider bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span id="status-banner-text">SYSTEM: ON TRACK</span>
+                    </div>
+                </div>
+
+                <!-- Right: Theme Switcher, Zen Mode & Sound Toggle -->
+                <div class="flex items-center gap-2 ml-auto">
+                    <!-- 4 Tactical Theme Presets -->
+                    <div class="flex items-center gap-1.5 bg-obsidian-900 border border-slate-800 px-2 py-1 rounded-lg" title="Ganti Tema Warna">
+                        <button onclick="setTheme('cyan')" id="theme-btn-cyan" class="w-3.5 h-3.5 rounded-full bg-[#06b6d4] ring-offset-1 ring-offset-obsidian-900 transition-transform hover:scale-110" title="Cyber Cyan"></button>
+                        <button onclick="setTheme('crimson')" id="theme-btn-crimson" class="w-3.5 h-3.5 rounded-full bg-[#ef4444] ring-offset-1 ring-offset-obsidian-900 transition-transform hover:scale-110" title="Crimson Ops"></button>
+                        <button onclick="setTheme('matrix')" id="theme-btn-matrix" class="w-3.5 h-3.5 rounded-full bg-[#10b981] ring-offset-1 ring-offset-obsidian-900 transition-transform hover:scale-110" title="Matrix Emerald"></button>
+                        <button onclick="setTheme('stealth')" id="theme-btn-stealth" class="w-3.5 h-3.5 rounded-full bg-[#e4e4e7] ring-offset-1 ring-offset-obsidian-900 transition-transform hover:scale-110" title="Stealth Monochrome"></button>
+                    </div>
+
+                    <!-- Zen Focus Mode Toggle -->
+                    <button onclick="toggleZenMode()" id="zen-toggle-btn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-obsidian-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-mono text-[11px] font-semibold transition-all">
+                        <i data-lucide="maximize-2" class="w-3.5 h-3.5 theme-text"></i>
+                        <span id="zen-btn-label">ZEN MODE</span>
+                    </button>
+
+                    <!-- Sound Effects Mute/Unmute Toggle -->
+                    <button onclick="toggleSound()" id="sound-toggle-btn" class="p-1.5 rounded-lg bg-obsidian-900 hover:bg-slate-800 border border-slate-700 text-slate-300 transition-colors" title="Toggle Sound Effects (SFX)">
+                        <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4 theme-text"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TOP CONTROL HEADER -->
+            <header id="main-controls-header" class="glass-panel border-b border-slate-800/80 px-4 lg:px-6 py-3 sticky top-0 z-20">
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                    
+                    <!-- Left: Mobile Menu + Date Navigation -->
+                    <div class="flex items-center justify-between sm:justify-start gap-3">
+                        <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg bg-slate-800/80 text-slate-200 hover:text-white">
+                            <i data-lucide="menu" class="w-5 h-5"></i>
+                        </button>
+
+                        <div class="flex items-center gap-1 bg-obsidian-950 p-1 rounded-lg border border-slate-800">
+                            <button onclick="navigateDate(-1); playSound('click')" class="p-1.5 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white transition-colors" title="Sebelumnya">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="goToToday(); playSound('click')" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold theme-text hover:bg-white/5 transition-colors">
+                                HARI INI
+                            </button>
+                            <button onclick="navigateDate(1); playSound('click')" class="p-1.5 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white transition-colors" title="Berikutnya">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <h2 id="current-range-title" class="font-display font-bold text-base sm:text-lg text-white tracking-tight">
+                            30 Nov – 6 Des 2026
+                        </h2>
+                    </div>
+
+                    <!-- Center/Right: Quick Add Bar + View Switcher + Add Button -->
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        
+                        <!-- Quick Add Natural Language Bar -->
+                        <form onsubmit="handleQuickAdd(event)" class="relative flex-1 sm:flex-initial sm:w-64 md:w-72">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="quick-add-input" 
+                                placeholder="Quick Add: 'Basket besok jam 16.00'..." 
+                                class="w-full bg-obsidian-950 border border-slate-800 focus:border-amber-500/70 rounded-lg pl-8 pr-12 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none transition-colors font-mono">
+                            <button type="submit" class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-mono bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 px-1.5 py-0.5 rounded transition-colors">
+                                ENTER
+                            </button>
+                        </form>
+
+                        <!-- View Switcher -->
+                        <div class="flex bg-obsidian-950 p-1 rounded-lg border border-slate-800 text-xs font-medium">
+                            <button onclick="setView('week'); playSound('click')" id="btn-view-week" class="px-2.5 py-1 rounded-md transition-colors">Minggu</button>
+                            <button onclick="setView('day'); playSound('click')" id="btn-view-day" class="px-2.5 py-1 rounded-md transition-colors">Hari</button>
+                            <button onclick="setView('list'); playSound('click')" id="btn-view-list" class="px-2.5 py-1 rounded-md transition-colors">Daftar</button>
+                        </div>
+
+                        <!-- Primary Add Event Button -->
+                        <button onclick="openModal(); playSound('click')" class="theme-bg font-bold text-xs sm:text-sm px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-lg theme-glow transition-all hover:brightness-110 active:scale-95">
+                            <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                            <span>Tambah Jadwal</span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Conflict Alert Banner -->
+            <div id="conflict-banner" class="hidden bg-red-500/15 border-b border-red-500/40 px-6 py-2 flex items-center justify-between text-xs text-red-200">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 text-red-400 shrink-0 animate-pulse-fast"></i>
+                    <span class="font-mono">PERINGATAN BENTROK: Terdapat jadwal tumpang tindih pada minggu ini! Periksa kartu bertanda merah.</span>
+                </div>
+                <button onclick="document.getElementById('conflict-banner').classList.add('hidden')" class="text-red-300 hover:text-white font-mono text-[11px]">[TUTUP]</button>
+            </div>
+
+            <!-- ZEN FOCUS MODE HUD (Hidden by default) -->
+            <div id="zen-mode-container" class="hidden flex-1 flex items-center justify-center p-4 sm:p-8">
+                <!-- Dynamically rendered Zen HUD -->
+            </div>
+
+            <!-- NORMAL SCHEDULE VIEWPORT -->
+            <div id="schedule-container" class="flex-1 overflow-auto p-3 sm:p-5">
+                <!-- Grid / Day / List content rendered dynamically via JS -->
+            </div>
+
+        </main>
+    </div>
+
+    <!-- MODAL: ADD / EDIT EVENT -->
+    <div id="event-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass-panel border border-slate-700/80 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl transform transition-all">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-obsidian-950/70">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full theme-bg"></span>
+                    <h3 id="modal-title" class="font-display font-bold text-base text-white">Tambah Jadwal Baru</h3>
+                </div>
+                <button onclick="closeModal(); playSound('click')" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="event-form" onsubmit="saveEvent(event)" class="p-5 space-y-4">
+                <input type="hidden" id="event-id">
+
+                <div>
+                    <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Nama Kegiatan / Misi *</label>
+                    <input type="text" id="event-title" required placeholder="Contoh: Praktikum Algoritma / Latihan Basket"
+                        class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3.5 py-2.5 text-sm text-white outline-none">
+                </div>
+
+                <!-- Main Quest / Boss Fight Toggle -->
+                <label class="flex items-center justify-between p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 cursor-pointer hover:bg-amber-500/15 transition-colors">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="crown" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                                MAIN QUEST / BOSS FIGHT
+                                <span class="text-[10px] font-mono bg-amber-500 text-slate-950 px-1.5 py-0.2 rounded font-extrabold">+60 EXP</span>
+                            </div>
+                            <p class="text-[11px] text-amber-200/70">Tandai sebagai target paling krusial hari ini</p>
+                        </div>
+                    </div>
+                    <input type="checkbox" id="event-boss" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Tanggal *</label>
+                        <input type="date" id="event-date" required
+                            class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3 py-2 text-xs font-mono text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Mulai *</label>
+                        <input type="time" id="event-start" required min="06:00" max="23:00"
+                            class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3 py-2 text-xs font-mono text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Selesai *</label>
+                        <input type="time" id="event-end" required min="06:00" max="23:59"
+                            class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3 py-2 text-xs font-mono text-white outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Sektor / Kategori</label>
+                        <select id="event-category" class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3 py-2 text-xs text-white outline-none">
+                            <option value="study">Study / Work</option>
+                            <option value="sport">Fitness / Sports</option>
+                            <option value="project">Organization / Projects</option>
+                            <option value="personal">Rest / Personal</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Prioritas</label>
+                        <select id="event-priority" class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3 py-2 text-xs text-white outline-none">
+                            <option value="high">Tinggi (Urgent)</option>
+                            <option value="medium" selected>Sedang (Normal)</option>
+                            <option value="low">Rendah (Fleksibel)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Lokasi / Link Meeting</label>
+                    <input type="text" id="event-location" placeholder="Contoh: Gedung B Lt.3 / GOR / Discord"
+                        class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3.5 py-2 text-xs text-white outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Catatan Taktis</label>
+                    <textarea id="event-notes" rows="2" placeholder="Detail perlengkapan, materi, atau target..."
+                        class="w-full bg-obsidian-950 border border-slate-800 theme-focus rounded-lg px-3.5 py-2 text-xs text-white outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-between gap-3 border-t border-slate-800">
+                    <button type="button" id="btn-delete-event" onclick="deleteCurrentEvent()" class="hidden px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Hapus</span>
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" onclick="closeModal(); playSound('click')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors">
+                            Batal
+                        </button>
+                        <button type="submit" class="px-4 py-2 rounded-lg theme-bg text-xs font-bold shadow-lg theme-glow hover:brightness-110 transition-all">
+                            Simpan Jadwal
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: EDIT COUNTDOWN -->
+    <div id="countdown-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass-panel border border-slate-700 rounded-2xl w-full max-w-sm p-5 space-y-4">
+            <h3 class="font-display font-bold text-base text-white">Atur Target Countdown</h3>
+            <div>
+                <label class="block text-xs font-mono text-slate-400 mb-1">Nama Agenda Besar</label>
+                <input type="text" id="cd-input-title" class="w-full bg-obsidian-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+            </div>
+            <div>
+                <label class="block text-xs font-mono text-slate-400 mb-1">Tanggal Target</label>
+                <input type="date" id="cd-input-date" class="w-full bg-obsidian-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-white outline-none focus:border-amber-500">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="document.getElementById('countdown-modal').classList.add('hidden'); document.getElementById('countdown-modal').classList.remove('flex');" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300">Batal</button>
+                <button onclick="saveCountdown()" class="px-3.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. WEB AUDIO API SYNTHESIZER (SFX)
+        // ==========================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    // Subtle mechanical switch click
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(650, now);
+                    osc.frequency.exponentialRampToValueAtTime(180, now + 0.045);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.045);
+                } 
+                else if (type === 'complete') {
+                    // Crisp tactical confirmation double-beep
+                    [523.25, 783.99].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.07);
+                        gain.gain.setValueAtTime(0.12, now + i * 0.07);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.14);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.07);
+                        osc.stop(now + i * 0.07 + 0.14);
+                    });
+                } 
+                else if (type === 'levelup') {
+                    // Ascending synth fanfare arpeggio
+                    const notes = [440, 554.37, 659.25, 880];
+                    notes.forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+                        gain.gain.setValueAtTime(0.09, now + i * 0.09);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.25);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.09);
+                        osc.stop(now + i * 0.09 + 0.25);
+                    });
+                } 
+                else if (type === 'alarm') {
+                    // Tactical Pomodoro triple-pulse
+                    [880, 880, 1046.5].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.16);
+                        gain.gain.setValueAtTime(0.08, now + i * 0.16);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.12);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.16);
+                        osc.stop(now + i * 0.16 + 0.12);
+                    });
+                }
+            } catch (err) {
+                // Ignore audio errors if blocked
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+            if (soundEnabled) {
+                playSound('click');
+                showToast('Efek suara (SFX) aktif', 'info');
+            } else {
+                showToast('Efek suara (SFX) dimatikan', 'warning');
+            }
+        }
+
+        // ==========================================
+        // 2. THEME SWITCHER
+        // ==========================================
+        let currentTheme = 'cyan';
+
+        function setTheme(themeName) {
+            currentTheme = themeName;
+            if (themeName === 'cyan') {
+                document.documentElement.removeAttribute('data-theme');
+            } else {
+                document.documentElement.setAttribute('data-theme', themeName);
+            }
+
+            // Highlight active theme dot
+            ['cyan', 'crimson', 'matrix', 'stealth'].forEach(t => {
+                const btn = document.getElementById(`theme-btn-${t}`);
+                if (btn) {
+                    if (t === themeName) {
+                        btn.classList.add('ring-2', 'ring-white', 'scale-110');
+                    } else {
+                        btn.classList.remove('ring-2', 'ring-white', 'scale-110');
+                    }
+                }
+            });
+
+            try {
+                localStorage.setItem('grid_schedule_theme_v3', themeName);
+            } catch (e) {}
+
+            playSound('click');
+            renderRadarChart(); // Redraw canvas with new accent color
+        }
+
+        // ==========================================
+        // 3. GAMIFICATION: EXP, LEVELS & STREAK
+        // ==========================================
+        const RANKS = [
+            { minLevel: 1, title: 'ROOKIE' },
+            { minLevel: 2, title: 'GRINDER' },
+            { minLevel: 4, title: 'TACTICIAN' },
+            { minLevel: 6, title: 'ARCHITECT' },
+            { minLevel: 9, title: 'GRANDMASTER' }
+        ];
+
+        // Mulai dari Level 1, 0 EXP, dan streak 0
+        let gamerStats = {
+            exp: 0,
+            streak: 0,
+            lastCompletedDate: null
+        };
+
+        // Key v4 agar progres lama tidak ikut terbawa
+        try {
+            const savedStats = localStorage.getItem('grid_schedule_stats_v4');
+            if (savedStats) gamerStats = JSON.parse(savedStats);
+        } catch (e) {
+            console.error('Stats error:', e);
+        }
+
+        function saveGamerStats() {
+            try {
+                localStorage.setItem('grid_schedule_stats_v4', JSON.stringify(gamerStats));
+            } catch (e) {}
+            updateGamificationHUD();
+        }
+
+        // EXP untuk naik level meningkat setiap level
+        // Level 1 -> 2: 100 EXP, Level 2 -> 3: 150 EXP, dst.
+        function getLevelInfo(totalExp) {
+            let level = 1;
+            let remainingExp = Math.max(0, totalExp);
+            let expRequired = 100;
+
+            while (remainingExp >= expRequired) {
+                remainingExp -= expRequired;
+                level++;
+                expRequired = 100 + ((level - 1) * 50);
+            }
+
+            let rankTitle = RANKS[0].title;
+            for (const rank of RANKS) {
+                if (level >= rank.minLevel) rankTitle = rank.title;
+            }
+
+            return {
+                level,
+                currentLevelExp: remainingExp,
+                expPerLevel: expRequired,
+                rankTitle
+            };
+        }
+
+        function addExp(amount) {
+            const prevLevel = getLevelInfo(gamerStats.exp).level;
+            gamerStats.exp = Math.max(0, gamerStats.exp + amount);
+            const newInfo = getLevelInfo(gamerStats.exp);
+
+            if (newInfo.level > prevLevel) {
+                playSound('levelup');
+                showToast(`LEVEL UP! Sekarang kamu Level ${newInfo.level} (${newInfo.rankTitle})!`, 'success');
+            }
+            saveGamerStats();
+        }
+
+        function updateGamificationHUD() {
+            const info = getLevelInfo(gamerStats.exp);
+            document.getElementById('hud-level').textContent = info.level;
+            document.getElementById('hud-rank').textContent = info.rankTitle;
+            document.getElementById('hud-exp').textContent = info.currentLevelExp;
+            document.getElementById('hud-next-exp').textContent = info.expPerLevel;
+            document.getElementById('hud-exp-bar').style.width = `${(info.currentLevelExp / info.expPerLevel) * 100}%`;
+            document.getElementById('hud-streak').textContent = gamerStats.streak;
+        }
+
+        // ==========================================
+        // 4. CONFIGURATION & SCHEDULE DATA
+        // ==========================================
+        const CATEGORIES = {
+            study: {
+                id: 'study',
+                label: 'Study / Work',
+                shortLabel: 'STUDY/WORK',
+                color: '#06b6d4',
+                bgClass: 'bg-cyan-500/15 border-cyan-500/50 text-cyan-100',
+                icon: 'book-open'
+            },
+            sport: {
+                id: 'sport',
+                label: 'Fitness / Sports',
+                shortLabel: 'FITNESS',
+                color: '#f59e0b',
+                bgClass: 'bg-amber-500/15 border-amber-500/50 text-amber-100',
+                icon: 'trophy'
+            },
+            project: {
+                id: 'project',
+                label: 'Organization / Projects',
+                shortLabel: 'PROJECTS',
+                color: '#10b981',
+                bgClass: 'bg-emerald-500/15 border-emerald-500/50 text-emerald-100',
+                icon: 'code-2'
+            },
+            personal: {
+                id: 'personal',
+                label: 'Rest / Personal',
+                shortLabel: 'PERSONAL',
+                color: '#8b5cf6',
+                bgClass: 'bg-purple-500/15 border-purple-500/50 text-purple-100',
+                icon: 'headphones'
+            }
+        };
+
+        const START_HOUR = 6;  // 06:00
+        const END_HOUR = 23;   // 23:00
+        const HOUR_HEIGHT = 60; // 60px per hour (1px per minute)
+
+        function formatDateISO(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getMonday(d) {
+            const date = new Date(d);
+            const day = date.getDay();
+            const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+            return new Date(date.setDate(diff));
+        }
+
+        // Current Date: Tuesday, Dec 1, 2026 (or device current date)
+        const TODAY = new Date();
+        let selectedDate = new Date(TODAY);
+        let miniCalDate = new Date(TODAY);
+        let currentView = window.innerWidth < 768 ? 'day' : 'week';
+        let activeCategories = new Set(['study', 'sport', 'project', 'personal']);
+        let isZenMode = false;
+
+        // Pre-loaded sample schedule tailored around TODAY (Tuesday, Dec 1, 2026)
+        function getInitialEvents() {
+            const mon = getMonday(TODAY);
+            const addDays = (base, days) => {
+                const res = new Date(base);
+                res.setDate(res.getDate() + days);
+                return formatDateISO(res);
+            };
+
+            return [
+                {
+                    id: 'evt-1',
+                    title: 'Kuliah: Struktur Data & Algoritma',
+                    date: addDays(mon, 0), // Senin
+                    start: '08:00',
+                    end: '10:30',
+                    category: 'study',
+                    priority: 'high',
+                    isBoss: false,
+                    location: 'Lab Komputer 2',
+                    notes: 'Bawa laptop, bahas materi Graph & Tree.',
+                    completed: true
+                },
+                {
+                    id: 'evt-2',
+                    title: 'Latihan Basket & Shooting Drill',
+                    date: addDays(mon, 0), // Senin
+                    start: '16:00',
+                    end: '18:00',
+                    category: 'sport',
+                    priority: 'medium',
+                    isBoss: false,
+                    location: 'Lapangan GOR Utama',
+                    notes: 'Fokus cardio dan free throw 100x.',
+                    completed: true
+                },
+                {
+                    id: 'evt-3',
+                    title: 'BOSS FIGHT: Sprint Build Web OS',
+                    date: addDays(mon, 1), // Selasa (Hari Ini - 1 Des 2026)
+                    start: '09:00',
+                    end: '12:00',
+                    category: 'project',
+                    priority: 'high',
+                    isBoss: true,
+                    location: 'Workspace / Discord',
+                    notes: 'Selesaikan arsitektur frontend & sistem gamifikasi!',
+                    completed: false
+                },
+                {
+                    id: 'evt-4',
+                    title: 'Gym: Upper Body & Core',
+                    date: addDays(mon, 1), // Selasa
+                    start: '16:30',
+                    end: '18:00',
+                    category: 'sport',
+                    priority: 'medium',
+                    isBoss: false,
+                    location: 'Iron Fitness Club',
+                    notes: 'Bench press, pull up, dan plank.',
+                    completed: false
+                },
+                {
+                    id: 'evt-5',
+                    title: 'Belajar UTBK / Problem Solving',
+                    date: addDays(mon, 1), // Selasa malam
+                    start: '20:00',
+                    end: '21:30',
+                    category: 'study',
+                    priority: 'high',
+                    isBoss: false,
+                    location: 'Kamar Belajar',
+                    notes: 'Latihan soal penalaran kuantitatif.',
+                    completed: false
+                },
+                {
+                    id: 'evt-6',
+                    title: 'Deep Work: Riset & Dokumentasi',
+                    date: addDays(mon, 2), // Rabu
+                    start: '09:00',
+                    end: '11:30',
+                    category: 'study',
+                    priority: 'high',
+                    isBoss: true,
+                    location: 'Perpustakaan Pusat',
+                    notes: 'Matikan notif HP, gunakan Pomodoro.',
+                    completed: false
+                },
+                {
+                    id: 'evt-7',
+                    title: 'Rapat Koordinasi Event Kampus',
+                    date: addDays(mon, 3), // Kamis
+                    start: '15:30',
+                    end: '17:30',
+                    category: 'project',
+                    priority: 'medium',
+                    isBoss: false,
+                    location: 'Sekretariat BEM',
+                    notes: 'Finalisasi rundown dan perlengkapan.',
+                    completed: false
+                },
+                {
+                    id: 'evt-8',
+                    title: 'Sparring Basket 5v5 Full Court',
+                    date: addDays(mon, 4), // Jumat
+                    start: '19:00',
+                    end: '21:00',
+                    category: 'sport',
+                    priority: 'high',
+                    isBoss: true,
+                    location: 'Hall Basket Indoor',
+                    notes: 'Simulasi pertandingan jelang turnamen.',
+                    completed: false
+                },
+                {
+                    id: 'evt-9',
+                    title: 'Gaming & Recovery Mode',
+                    date: addDays(mon, 5), // Sabtu
+                    start: '20:00',
+                    end: '22:30',
+                    category: 'personal',
+                    priority: 'low',
+                    isBoss: false,
+                    location: 'Discord Voice',
+                    notes: 'Istirahat penuh setelah target mingguan tercapai.',
+                    completed: false
+                }
+            ];
+        }
+
+        let events = [];
+        try {
+            const saved = localStorage.getItem('grid_schedule_events_v3');
+            events = saved ? JSON.parse(saved) : getInitialEvents();
+        } catch (e) {
+            events = getInitialEvents();
+        }
+
+        function persistEvents() {
+            try {
+                localStorage.setItem('grid_schedule_events_v3', JSON.stringify(events));
+            } catch (e) {}
+            updateProgressAndStatus();
+            renderRadarChart();
+        }
+
+        // ==========================================
+        // 5. TOAST NOTIFICATIONS
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                info: 'border-slate-600 bg-obsidian-900 text-slate-100',
+                success: 'border-emerald-500/60 bg-obsidian-900 text-emerald-200',
+                warning: 'border-amber-500/60 bg-obsidian-900 text-amber-200',
+                danger: 'border-red-500/60 bg-obsidian-900 text-red-200'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : type === 'warning' ? 'bg-amber-400' : type === 'danger' ? 'bg-red-400' : 'theme-bg'}"></span>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 6. WEEKLY BALANCE RADAR CHART (CANVAS)
+        // ==========================================
+        function renderRadarChart() {
+            const canvas = document.getElementById('radar-chart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2 + 2;
+            const radius = 56;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Calculate hours per category for current week
+            const mon = getMonday(selectedDate);
+            const sun = new Date(mon);
+            sun.setDate(sun.getDate() + 6);
+            const monISO = formatDateISO(mon);
+            const sunISO = formatDateISO(sun);
+
+            const weekEvents = events.filter(e => e.date >= monISO && e.date <= sunISO);
+            const hoursMap = { study: 0, sport: 0, project: 0, personal: 0 };
+
+            weekEvents.forEach(ev => {
+                const mins = Math.max(0, timeToMinutes(ev.end) - timeToMinutes(ev.start));
+                if (hoursMap[ev.category] !== undefined) {
+                    hoursMap[ev.category] += mins / 60;
+                }
+            });
+
+            const totalHours = Object.values(hoursMap).reduce((a, b) => a + b, 0);
+            document.getElementById('total-hours-badge').textContent = `${totalHours.toFixed(1)} Jam`;
+
+            // 4 Axes: Top (Study), Right (Sport), Bottom (Project), Left (Personal)
+            const axes = [
+                { key: 'study', label: 'STUDY', angle: -Math.PI / 2 },
+                { key: 'sport', label: 'SPORT', angle: 0 },
+                { key: 'project', label: 'PROJECT', angle: Math.PI / 2 },
+                { key: 'personal', label: 'REST', angle: Math.PI }
+            ];
+
+            const maxScale = Math.max(8, ...Object.values(hoursMap)); // Dynamic scale min 8h
+
+            // Draw Concentric Spider Web Polygons (3 rings)
+            [0.33, 0.66, 1].forEach(scale => {
+                ctx.beginPath();
+                axes.forEach((ax, i) => {
+                    const r = radius * scale;
+                    const x = cx + r * Math.cos(ax.angle);
+                    const y = cy + r * Math.sin(ax.angle);
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.closePath();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            });
+
+            // Draw Axis Spokes & Labels
+            ctx.font = '600 9px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            axes.forEach(ax => {
+                const xEnd = cx + radius * Math.cos(ax.angle);
+                const yEnd = cy + radius * Math.sin(ax.angle);
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(xEnd, yEnd);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+                ctx.stroke();
+
+                // Axis Label
+                const labelDist = radius + 22;
+                const lx = cx + labelDist * Math.cos(ax.angle);
+                const ly = cy + labelDist * Math.sin(ax.angle);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillText(ax.label, lx, ly);
+            });
+
+            // Get current theme accent color from CSS variable
+            const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#06b6d4';
+            const accentRgb = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim() || '6, 182, 212';
+
+            // Draw Data Polygon
+            ctx.beginPath();
+            const points = axes.map((ax, i) => {
+                const val = hoursMap[ax.key] || 0;
+                const norm = Math.min(1, Math.max(0.12, val / maxScale)); // min 12% so center stays visible
+                const r = radius * norm;
+                const x = cx + r * Math.cos(ax.angle);
+                const y = cy + r * Math.sin(ax.angle);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+                return { x, y, val };
+            });
+            ctx.closePath();
+            ctx.fillStyle = `rgba(${accentRgb}, 0.25)`;
+            ctx.fill();
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw Vertex Dots
+            points.forEach(pt => {
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = accentColor;
+                ctx.fill();
+            });
+        }
+
+        // ==========================================
+        // 7. SIDEBAR FILTERS & MINI CALENDAR
+        // ==========================================
+        function renderCategoryFilters() {
+            const container = document.getElementById('category-filters');
+            container.innerHTML = Object.values(CATEGORIES).map(cat => {
+                const isChecked = activeCategories.has(cat.id);
+                return `
+                    <label onclick="toggleCategory('${cat.id}'); playSound('click')" class="flex items-center justify-between p-2 rounded-lg cursor-pointer border transition-all ${isChecked ? 'bg-obsidian-800/80 border-slate-700/80 text-white' : 'bg-transparent border-transparent text-slate-500 hover:bg-slate-800/40'}">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-sm flex items-center justify-center transition-colors" style="background-color: ${isChecked ? cat.color : '#334155'}">
+                                ${isChecked ? '<i data-lucide="check" class="w-2.5 h-2.5 text-slate-950 stroke-[3]"></i>' : ''}
+                            </span>
+                            <span class="text-xs font-medium">${cat.label}</span>
+                        </div>
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-950 text-slate-400">
+                            ${events.filter(e => e.category === cat.id).length}
+                        </span>
+                    </label>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function toggleCategory(catId) {
+            if (activeCategories.has(catId)) {
+                if (activeCategories.size > 1) {
+                    activeCategories.delete(catId);
+                } else {
+                    showToast('Minimal satu sektor harus aktif', 'warning');
+                    return;
+                }
+            } else {
+                activeCategories.add(catId);
+            }
+            renderCategoryFilters();
+            renderSchedule();
+        }
+
+        function resetFilters() {
+            activeCategories = new Set(Object.keys(CATEGORIES));
+            document.getElementById('search-input').value = '';
+            renderCategoryFilters();
+            renderSchedule();
+        }
+
+        function renderMiniCalendar() {
+            const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const year = miniCalDate.getFullYear();
+            const month = miniCalDate.getMonth();
+
+            document.getElementById('mini-cal-month').textContent = `${monthNames[month]} ${year}`;
+
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            let startOffset = firstDay.getDay() - 1;
+            if (startOffset < 0) startOffset = 6;
+
+            const grid = document.getElementById('mini-cal-grid');
+            let html = '';
+
+            for (let i = 0; i < startOffset; i++) {
+                html += `<div class="py-1 text-slate-700">·</div>`;
+            }
+
+            const todayISO = formatDateISO(TODAY);
+            const selectedISO = formatDateISO(selectedDate);
+
+            for (let d = 1; d <= lastDay.getDate(); d++) {
+                const currentCellDate = new Date(year, month, d);
+                const cellISO = formatDateISO(currentCellDate);
+                const hasEvents = events.some(e => e.date === cellISO);
+                const isToday = cellISO === todayISO;
+                const isSelected = cellISO === selectedISO;
+
+                let btnClass = 'py-1 rounded-md cursor-pointer transition-colors relative ';
+                if (isSelected) {
+                    btnClass += 'theme-bg font-bold';
+                } else if (isToday) {
+                    btnClass += 'border theme-border theme-text font-bold';
+                } else {
+                    btnClass += 'text-slate-300 hover:bg-slate-800';
+                }
+
+                html += `
+                    <div onclick="selectMiniDate('${cellISO}'); playSound('click')" class="${btnClass}">
+                        ${d}
+                        ${hasEvents && !isSelected ? '<span class="w-1 h-1 rounded-full bg-amber-400 absolute bottom-0.5 left-1/2 -translate-x-1/2"></span>' : ''}
+                    </div>
+                `;
+            }
+
+            grid.innerHTML = html;
+        }
+
+        function changeMiniMonth(delta) {
+            miniCalDate.setMonth(miniCalDate.getMonth() + delta);
+            renderMiniCalendar();
+        }
+
+        function selectMiniDate(isoStr) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            selectedDate = new Date(y, m - 1, d);
+            renderMiniCalendar();
+            renderSchedule();
+        }
+
+        // ==========================================
+        // 8. ZEN FOCUS MODE HUD
+        // ==========================================
+        let zenTicker = null;
+
+        function toggleZenMode() {
+            isZenMode = !isZenMode;
+            playSound('click');
+
+            const zenContainer = document.getElementById('zen-mode-container');
+            const schedContainer = document.getElementById('schedule-container');
+            const headerControls = document.getElementById('main-controls-header');
+            const zenBtnLabel = document.getElementById('zen-btn-label');
+
+            if (isZenMode) {
+                zenContainer.classList.remove('hidden');
+                schedContainer.classList.add('hidden');
+                headerControls.classList.add('hidden');
+                zenBtnLabel.textContent = 'EXIT ZEN';
+                renderZenHUD();
+                zenTicker = setInterval(renderZenHUD, 1000);
+            } else {
+                zenContainer.classList.add('hidden');
+                schedContainer.classList.remove('hidden');
+                headerControls.classList.remove('hidden');
+                zenBtnLabel.textContent = 'ZEN MODE';
+                if (zenTicker) clearInterval(zenTicker);
+                renderSchedule();
+            }
+        }
+
+        function renderZenHUD() {
+            const zenContainer = document.getElementById('zen-mode-container');
+            const todayISO = formatDateISO(TODAY);
+            const now = new Date();
+            const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+            // Find today's uncompleted tasks sorted by start time
+            const todayTasks = events
+                .filter(e => e.date === todayISO && !e.completed)
+                .sort((a, b) => a.start.localeCompare(b.start));
+
+            // Determine active or next upcoming task
+            let targetTask = todayTasks.find(t => {
+                const s = timeToMinutes(t.start) * 60;
+                const e = timeToMinutes(t.end) * 60;
+                return nowSec >= s && nowSec <= e;
+            });
+
+            let statusTag = 'SEDANG BERLANGSUNG';
+            if (!targetTask) {
+                targetTask = todayTasks.find(t => timeToMinutes(t.start) * 60 > nowSec) || todayTasks[0];
+                statusTag = targetTask ? 'MISI BERIKUTNYA' : 'SEMUA TARGET SELESAI';
+            }
+
+            if (!targetTask) {
+                zenContainer.innerHTML = `
+                    <div class="glass-panel border border-emerald-500/40 rounded-3xl p-8 sm:p-12 max-w-lg w-full text-center shadow-2xl">
+                        <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+                            <i data-lucide="shield-check" class="w-9 h-9"></i>
+                        </div>
+                        <span class="font-mono text-xs tracking-widest text-emerald-400 uppercase font-bold">STATUS: ALL CLEAR</span>
+                        <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-2">Semua Misi Hari Ini Tuntas!</h2>
+                        <p class="text-sm text-slate-400 mt-2">Kerja bagus. Waktunya pemulihan energi atau menyiapkan strategi untuk besok.</p>
+                        <button onclick="toggleZenMode()" class="mt-6 px-5 py-2.5 rounded-xl theme-bg font-bold text-xs tracking-wider uppercase shadow-lg theme-glow">
+                            Kembali ke Grid Utama
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            const cat = CATEGORIES[targetTask.category] || CATEGORIES.study;
+            const startSec = timeToMinutes(targetTask.start) * 60;
+            const endSec = timeToMinutes(targetTask.end) * 60;
+            const diffSec = nowSec < startSec ? (startSec - nowSec) : Math.max(0, endSec - nowSec);
+            const countdownLabel = nowSec < startSec ? 'DIMULAI DALAM' : 'SISA WAKTU MISI';
+
+            const hrs = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+            const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+            const secs = String(diffSec % 60).padStart(2, '0');
+
+            zenContainer.innerHTML = `
+                <div class="glass-panel ${targetTask.isBoss ? 'boss-card' : 'border-slate-700/90'} rounded-3xl p-6 sm:p-10 max-w-xl w-full text-center shadow-2xl relative overflow-hidden">
+                    <div class="flex items-center justify-center gap-2 mb-4">
+                        <span class="px-3 py-1 rounded-full font-mono text-[11px] font-bold tracking-widest theme-bg-soft theme-text border border-white/10">
+                            ${statusTag}
+                        </span>
+                        ${targetTask.isBoss ? '<span class="px-2.5 py-1 rounded-full font-mono text-[11px] font-bold bg-amber-500 text-slate-950 flex items-center gap-1"><i data-lucide="crown" class="w-3 h-3"></i> BOSS FIGHT</span>' : ''}
+                    </div>
+
+                    <h2 class="font-display font-bold text-2xl sm:text-3xl text-white leading-tight">${targetTask.title}</h2>
+                    
+                    <div class="flex items-center justify-center gap-3 mt-2 text-xs font-mono text-slate-400">
+                        <span>${targetTask.start} - ${targetTask.end} WIB</span>
+                        ${targetTask.location ? `<span>• ${targetTask.location}</span>` : ''}
+                    </div>
+
+                    <!-- Countdown HUD -->
+                    <div class="my-7 py-5 px-4 rounded-2xl bg-obsidian-950/90 border border-slate-800">
+                        <div class="text-[10px] font-mono tracking-widest text-slate-400 uppercase mb-1">${countdownLabel}</div>
+                        <div class="font-mono text-4xl sm:text-5xl font-extrabold tracking-widest theme-text">
+                            ${hrs}:${mins}:${secs}
+                        </div>
+                    </div>
+
+                    ${targetTask.notes ? `<p class="text-xs text-slate-300 bg-white/5 rounded-xl p-3 mb-6 border border-white/5">"${targetTask.notes}"</p>` : ''}
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <button onclick="toggleComplete('${targetTask.id}'); renderZenHUD();" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg transition-all">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span>Selesaikan Misi (+${targetTask.isBoss ? '60' : '25'} EXP)</span>
+                        </button>
+                        <button onclick="togglePomodoro()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                            <i data-lucide="timer" class="w-4 h-4 theme-text"></i>
+                            <span>Pomodoro (${document.getElementById('pomo-display').textContent})</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 9. DATE NAVIGATION & SCHEDULE RENDERER
+        // ==========================================
+        function setView(view) {
+            currentView = view;
+            ['week', 'day', 'list'].forEach(v => {
+                const btn = document.getElementById(`btn-view-${v}`);
+                if (v === view) {
+                    btn.className = 'px-2.5 py-1 rounded-md theme-bg font-bold transition-colors';
+                } else {
+                    btn.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors';
+                }
+            });
+            renderSchedule();
+        }
+
+        function navigateDate(direction) {
+            if (currentView === 'week') {
+                selectedDate.setDate(selectedDate.getDate() + (direction * 7));
+            } else {
+                selectedDate.setDate(selectedDate.getDate() + direction);
+            }
+            miniCalDate = new Date(selectedDate);
+            renderMiniCalendar();
+            renderSchedule();
+            renderRadarChart();
+        }
+
+        function goToToday() {
+            selectedDate = new Date(TODAY);
+            miniCalDate = new Date(TODAY);
+            renderMiniCalendar();
+            renderSchedule();
+            renderRadarChart();
+            showToast('Menampilkan jadwal hari ini', 'info');
+        }
+
+        function updateHeaderDateRange() {
+            const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const daysFull = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const titleEl = document.getElementById('current-range-title');
+
+            if (currentView === 'week') {
+                const mon = getMonday(selectedDate);
+                const sun = new Date(mon);
+                sun.setDate(sun.getDate() + 6);
+                titleEl.textContent = `${mon.getDate()} ${monthsShort[mon.getMonth()]} – ${sun.getDate()} ${monthsShort[sun.getMonth()]} ${sun.getFullYear()}`;
+            } else if (currentView === 'day') {
+                titleEl.textContent = `${daysFull[selectedDate.getDay()]}, ${selectedDate.getDate()} ${monthsShort[selectedDate.getMonth()]} ${selectedDate.getFullYear()}`;
+            } else {
+                titleEl.textContent = `Semua Agenda (${monthsShort[selectedDate.getMonth()]} ${selectedDate.getFullYear()})`;
+            }
+        }
+
+        function timeToMinutes(timeStr) {
+            const [h, m] = timeStr.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function detectConflicts(dayEvents) {
+            const conflictIds = new Set();
+            for (let i = 0; i < dayEvents.length; i++) {
+                for (let j = i + 1; j < dayEvents.length; j++) {
+                    const aStart = timeToMinutes(dayEvents[i].start);
+                    const aEnd = timeToMinutes(dayEvents[i].end);
+                    const bStart = timeToMinutes(dayEvents[j].start);
+                    const bEnd = timeToMinutes(dayEvents[j].end);
+
+                    if (aStart < bEnd && bStart < aEnd) {
+                        conflictIds.add(dayEvents[i].id);
+                        conflictIds.add(dayEvents[j].id);
+                    }
+                }
+            }
+            return conflictIds;
+        }
+
+        function renderSchedule() {
+            updateHeaderDateRange();
+            const container = document.getElementById('schedule-container');
+            const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
+
+            const filteredEvents = events.filter(ev => {
+                const matchCat = activeCategories.has(ev.category);
+                const matchSearch = !searchQuery || 
+                    ev.title.toLowerCase().includes(searchQuery) || 
+                    (ev.notes && ev.notes.toLowerCase().includes(searchQuery)) ||
+                    (ev.location && ev.location.toLowerCase().includes(searchQuery));
+                return matchCat && matchSearch;
+            });
+
+            if (currentView === 'list') {
+                renderListView(container, filteredEvents);
+                return;
+            }
+
+            const daysToShow = [];
+            if (currentView === 'week') {
+                const mon = getMonday(selectedDate);
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(mon);
+                    d.setDate(d.getDate() + i);
+                    daysToShow.push(d);
+                }
+            } else {
+                daysToShow.push(new Date(selectedDate));
+            }
+
+            const dayNamesShort = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
+            const todayISO = formatDateISO(TODAY);
+            let globalHasConflict = false;
+
+            const gridColsClass = currentView === 'week' ? 'grid-cols-7 min-w-[760px]' : 'grid-cols-1';
+            
+            let headerHTML = `
+                <div class="glass-panel rounded-t-xl border-b border-slate-800 flex sticky top-0 z-10">
+                    <div class="w-16 shrink-0 py-3 text-center font-mono text-[10px] text-slate-500 border-r border-slate-800/80 flex items-center justify-center">
+                        WIB
+                    </div>
+                    <div class="flex-1 grid ${gridColsClass}">
+            `;
+
+            daysToShow.forEach(d => {
+                const iso = formatDateISO(d);
+                const isToday = iso === todayISO;
+                headerHTML += `
+                    <div class="py-2.5 px-2 text-center border-r border-slate-800/60 last:border-r-0 ${isToday ? 'theme-bg-soft' : ''}">
+                        <div class="font-mono text-[10px] tracking-widest ${isToday ? 'theme-text font-bold' : 'text-slate-400'}">${dayNamesShort[d.getDay()]}</div>
+                        <div class="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-lg font-display font-bold text-sm ${isToday ? 'theme-bg shadow theme-glow' : 'text-white'}">
+                            ${d.getDate()}
+                        </div>
+                    </div>
+                `;
+            });
+            headerHTML += `</div></div>`;
+
+            const totalHours = END_HOUR - START_HOUR + 1;
+            const totalHeight = totalHours * HOUR_HEIGHT;
+
+            let bodyHTML = `
+                <div class="glass-panel rounded-b-xl border-t-0 flex relative overflow-x-auto">
+                    <div class="w-16 shrink-0 border-r border-slate-800/80 bg-obsidian-950/40 select-none">
+            `;
+
+            for (let h = START_HOUR; h <= END_HOUR; h++) {
+                const label = `${String(h).padStart(2, '0')}:00`;
+                bodyHTML += `
+                    <div class="hour-row border-b border-slate-800/40 px-2 pt-1 text-right font-mono text-[11px] text-slate-500">
+                        ${label}
+                    </div>
+                `;
+            }
+            bodyHTML += `</div>`;
+
+            bodyHTML += `<div class="flex-1 grid ${gridColsClass} relative" style="height: ${totalHeight}px;">`;
+
+            bodyHTML += `<div class="absolute inset-0 pointer-events-none flex flex-col">`;
+            for (let h = START_HOUR; h <= END_HOUR; h++) {
+                bodyHTML += `<div class="hour-row border-b border-slate-800/40 w-full"></div>`;
+            }
+            bodyHTML += `</div>`;
+
+            const nowMinutes = TODAY.getHours() * 60 + TODAY.getMinutes();
+            const startGridMinutes = START_HOUR * 60;
+            const endGridMinutes = (END_HOUR + 1) * 60;
+
+            daysToShow.forEach(d => {
+                const iso = formatDateISO(d);
+                const isToday = iso === todayISO;
+                const dayEvents = filteredEvents.filter(e => e.date === iso);
+                const conflictIds = detectConflicts(dayEvents);
+                if (conflictIds.size > 0) globalHasConflict = true;
+
+                bodyHTML += `<div onclick="handleSlotClick(event, '${iso}')" class="relative border-r border-slate-800/50 last:border-r-0 h-full cursor-crosshair group">`;
+
+                // Current Time Laser Line
+                if (isToday && nowMinutes >= startGridMinutes && nowMinutes <= endGridMinutes) {
+                    const topPx = ((nowMinutes - startGridMinutes) / 60) * HOUR_HEIGHT;
+                    bodyHTML += `
+                        <div style="top: ${topPx}px;" class="absolute left-0 right-0 z-20 pointer-events-none flex items-center">
+                            <span class="w-2.5 h-2.5 rounded-full bg-red-500 -ml-1.5 shadow-[0_0_10px_#ef4444]"></span>
+                            <div class="h-[2px] w-full bg-gradient-to-r from-red-500 via-amber-400 to-transparent"></div>
+                        </div>
+                    `;
+                }
+
+                // Event Cards
+                dayEvents.forEach((ev, idx) => {
+                    const startMin = Math.max(timeToMinutes(ev.start), startGridMinutes);
+                    const endMin = Math.min(timeToMinutes(ev.end), endGridMinutes);
+                    const durationMin = Math.max(endMin - startMin, 30);
+
+                    const topPx = ((startMin - startGridMinutes) / 60) * HOUR_HEIGHT;
+                    const heightPx = (durationMin / 60) * HOUR_HEIGHT - 2;
+                    const cat = CATEGORIES[ev.category] || CATEGORIES.study;
+                    const isConflict = conflictIds.has(ev.id);
+
+                    const offsetClass = isConflict ? (idx % 2 === 0 ? 'left-1 right-3' : 'left-3 right-1') : 'left-1 right-1';
+                    const borderColor = ev.isBoss ? '#f59e0b' : cat.color;
+
+                    bodyHTML += `
+                        <div onclick="event.stopPropagation(); openModal('${ev.id}'); playSound('click')" 
+                            style="top: ${topPx}px; height: ${heightPx}px; border-left-width: 3px; border-left-color: ${borderColor};"
+                            class="event-card absolute ${offsetClass} rounded-lg border px-2 py-1.5 cursor-pointer overflow-hidden flex flex-col justify-between backdrop-blur-md shadow-md ${cat.bgClass} ${ev.isBoss ? 'boss-card' : ''} ${ev.completed ? 'opacity-50' : ''} ${isConflict ? 'ring-2 ring-red-500 animate-pulse-fast' : ''}">
+                            
+                            <div>
+                                <div class="flex items-start justify-between gap-1">
+                                    <span class="font-mono text-[10px] opacity-85 leading-none flex items-center gap-1">
+                                        ${ev.isBoss ? '<i data-lucide="crown" class="w-3 h-3 text-amber-400 inline shrink-0"></i>' : ''}
+                                        ${ev.start} - ${ev.end}
+                                    </span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        ${isConflict ? '<span title="Jadwal Bentrok!" class="text-red-400"><i data-lucide="alert-circle" class="w-3 h-3"></i></span>' : ''}
+                                        <button onclick="event.stopPropagation(); toggleComplete('${ev.id}')" class="w-3.5 h-3.5 rounded border border-white/40 flex items-center justify-center hover:border-white transition-colors ${ev.completed ? 'bg-emerald-500 border-emerald-500 text-slate-950' : ''}" title="Selesaikan (+${ev.isBoss ? '60' : '25'} EXP)">
+                                            ${ev.completed ? '<i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]"></i>' : ''}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="font-semibold text-xs leading-tight mt-1 truncate ${ev.completed ? 'line-through text-slate-400' : 'text-white'}">
+                                    ${ev.title}
+                                </div>
+                            </div>
+
+                            ${heightPx > 46 && ev.location ? `
+                                <div class="flex items-center gap-1 text-[10px] opacity-75 truncate mt-0.5">
+                                    <i data-lucide="map-pin" class="w-2.5 h-2.5 shrink-0"></i>
+                                    <span class="truncate">${ev.location}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                });
+
+                bodyHTML += `</div>`;
+            });
+
+            bodyHTML += `</div></div>`;
+            container.innerHTML = headerHTML + bodyHTML;
+
+            const banner = document.getElementById('conflict-banner');
+            if (globalHasConflict) {
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+        }
+
+        function renderListView(container, filteredEvents) {
+            const sorted = [...filteredEvents].sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return a.start.localeCompare(b.start);
+            });
+
+            if (sorted.length === 0) {
+                container.innerHTML = `
+                    <div class="glass-panel rounded-2xl p-12 text-center border border-slate-800">
+                        <i data-lucide="calendar-off" class="w-10 h-10 text-slate-600 mx-auto mb-3"></i>
+                        <h3 class="font-display font-bold text-white text-base">Tidak Ada Jadwal Ditemukan</h3>
+                        <p class="text-xs text-slate-400 mt-1">Coba ubah filter kategori atau tambahkan jadwal baru.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            let html = `<div class="max-w-4xl mx-auto space-y-2.5">`;
+            sorted.forEach(ev => {
+                const cat = CATEGORIES[ev.category] || CATEGORIES.study;
+                html += `
+                    <div onclick="openModal('${ev.id}'); playSound('click')" class="glass-panel hover:border-slate-600 rounded-xl p-3.5 flex items-center justify-between gap-4 cursor-pointer transition-all ${ev.isBoss ? 'boss-card' : ''} ${ev.completed ? 'opacity-55' : ''}">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <button onclick="event.stopPropagation(); toggleComplete('${ev.id}')" class="w-5 h-5 rounded-md border border-slate-600 flex items-center justify-center shrink-0 transition-colors ${ev.completed ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'hover:border-white'}">
+                                ${ev.completed ? '<i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>' : ''}
+                            </button>
+                            <div class="w-1 h-10 rounded-full shrink-0" style="background-color: ${ev.isBoss ? '#f59e0b' : cat.color}"></div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-mono text-xs theme-text">${ev.date}</span>
+                                    <span class="text-slate-600">•</span>
+                                    <span class="font-mono text-xs text-slate-300">${ev.start} - ${ev.end}</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full font-medium" style="background-color: ${cat.color}20; color: ${cat.color}">${cat.label}</span>
+                                    ${ev.isBoss ? '<span class="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-amber-500 text-slate-950">BOSS FIGHT (+60 EXP)</span>' : ''}
+                                </div>
+                                <h4 class="font-semibold text-sm text-white truncate mt-0.5 ${ev.completed ? 'line-through text-slate-400' : ''}">${ev.title}</h4>
+                                ${ev.notes ? `<p class="text-xs text-slate-400 truncate mt-0.5">${ev.notes}</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            ${ev.location ? `<span class="hidden sm:flex items-center gap-1 text-xs text-slate-400 bg-obsidian-950 px-2.5 py-1 rounded-lg border border-slate-800"><i data-lucide="map-pin" class="w-3 h-3 theme-text"></i>${ev.location}</span>` : ''}
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500"></i>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function handleSlotClick(e, dateISO) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const clickY = e.clientY - rect.top;
+            const clickedHour = Math.floor(clickY / HOUR_HEIGHT) + START_HOUR;
+            const validHour = Math.min(Math.max(clickedHour, START_HOUR), END_HOUR);
+            const startStr = `${String(validHour).padStart(2, '0')}:00`;
+            const endStr = `${String(Math.min(validHour + 1, 23)).padStart(2, '0')}:00`;
+
+            playSound('click');
+            openModal(null, { date: dateISO, start: startStr, end: endStr });
+        }
+
+        function toggleComplete(id) {
+            const idx = events.findIndex(e => e.id === id);
+            if (idx !== -1) {
+                const wasCompleted = events[idx].completed;
+                events[idx].completed = !wasCompleted;
+                const expReward = events[idx].isBoss ? 60 : 25;
+
+                if (!wasCompleted) {
+                    playSound('complete');
+                    addExp(expReward);
+                    showToast(`Misi selesai! +${expReward} EXP diperoleh`, 'success');
+
+                    // Update streak if first completion today
+                    const todayISO = formatDateISO(TODAY);
+                    if (gamerStats.lastCompletedDate !== todayISO) {
+                        gamerStats.streak += 1;
+                        gamerStats.lastCompletedDate = todayISO;
+                        saveGamerStats();
+                    }
+                } else {
+                    playSound('click');
+                    addExp(-expReward);
+                    showToast(`Status misi dibatalkan (-${expReward} EXP)`, 'warning');
+                }
+
+                persistEvents();
+                renderSchedule();
+            }
+        }
+
+        function updateProgressAndStatus() {
+            // Weekly Progress Bar
+            const mon = getMonday(selectedDate);
+            const sun = new Date(mon);
+            sun.setDate(sun.getDate() + 6);
+            const monISO = formatDateISO(mon);
+            const sunISO = formatDateISO(sun);
+
+            const weekEvents = events.filter(e => e.date >= monISO && e.date <= sunISO);
+            const completedCount = weekEvents.filter(e => e.completed).length;
+            const pct = weekEvents.length === 0 ? 0 : Math.round((completedCount / weekEvents.length) * 100);
+
+            document.getElementById('progress-text').textContent = `${pct}% (${completedCount}/${weekEvents.length})`;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+
+            // Dynamic Status Banner based on TODAY's tasks
+            const todayISO = formatDateISO(TODAY);
+            const todayTasks = events.filter(e => e.date === todayISO);
+            const todayDone = todayTasks.filter(e => e.completed).length;
+
+            const banner = document.getElementById('status-banner');
+            const bannerText = document.getElementById('status-banner-text');
+
+            if (todayTasks.length > 0 && todayDone === todayTasks.length) {
+                banner.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold tracking-wider bg-emerald-500/15 border-emerald-500/40 text-emerald-400';
+                bannerText.textContent = 'STATUS: ALL CLEAR';
+            } else if (todayTasks.length >= 4) {
+                banner.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold tracking-wider bg-amber-500/15 border-amber-500/40 text-amber-400';
+                bannerText.textContent = 'ALERT: CRUNCH TIME';
+            } else {
+                banner.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold tracking-wider theme-bg-soft border-white/15 theme-text';
+                bannerText.textContent = 'SYSTEM: ON TRACK';
+            }
+        }
+
+        // ==========================================
+        // 10. QUICK ADD NATURAL LANGUAGE PARSER
+        // ==========================================
+        function handleQuickAdd(e) {
+            e.preventDefault();
+            const input = document.getElementById('quick-add-input');
+            const raw = input.value.trim();
+            if (!raw) return;
+
+            let startHour = 10;
+            let startMin = 0;
+            const timeMatch = raw.match(/(?:jam\s*)?(\d{1,2})(?:[:.](\d{2}))?/i);
+            if (timeMatch) {
+                const parsedH = parseInt(timeMatch[1], 10);
+                if (parsedH >= 0 && parsedH <= 23) {
+                    startHour = parsedH;
+                    startMin = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
+                }
+            }
+
+            const targetDate = new Date(selectedDate);
+            if (/besok/i.test(raw)) {
+                targetDate.setDate(TODAY.getDate() + 1);
+            } else if (/lusa/i.test(raw)) {
+                targetDate.setDate(TODAY.getDate() + 2);
+            } else if (/hari ini/i.test(raw)) {
+                targetDate.setTime(TODAY.getTime());
+            }
+
+            let category = 'personal';
+            if (/basket|gym|futsal|lari|olahraga|workout|fitness/i.test(raw)) {
+                category = 'sport';
+            } else if (/kuliah|belajar|tugas|ujian|ngoding|praktikum|baca|utbk/i.test(raw)) {
+                category = 'study';
+            } else if (/rapat|meeting|project|organisasi|sprint|desain/i.test(raw)) {
+                category = 'project';
+            }
+
+            const isBoss = /boss|penting|urgent|ujian|turnamen/i.test(raw);
+
+            let cleanTitle = raw
+                .replace(/(?:jam\s*)?\d{1,2}(?:[:.]\d{2})?/gi, '')
+                .replace(/\b(besok|lusa|hari ini)\b/gi, '')
+                .trim();
+            if (!cleanTitle) cleanTitle = 'Agenda Baru';
+            cleanTitle = cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1);
+
+            const startStr = `${String(startHour).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
+            const endHour = Math.min(startHour + 1, 23);
+            const endStr = `${String(endHour).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
+
+            const newEvent = {
+                id: 'evt-' + Date.now(),
+                title: cleanTitle,
+                date: formatDateISO(targetDate),
+                start: startStr,
+                end: endStr,
+                category: category,
+                priority: isBoss ? 'high' : 'medium',
+                isBoss: isBoss,
+                location: '',
+                notes: 'Ditambahkan via Quick Add',
+                completed: false
+            };
+
+            events.push(newEvent);
+            persistEvents();
+            renderCategoryFilters();
+            renderMiniCalendar();
+            renderSchedule();
+
+            input.value = '';
+            playSound('complete');
+            showToast(`Misi "${cleanTitle}" (${startStr}) ditambahkan!`, 'success');
+        }
+
+        // ==========================================
+        // 11. MODAL CRUD OPERATIONS
+        // ==========================================
+        function openModal(eventId = null, prefill = null) {
+            const modal = document.getElementById('event-modal');
+            const deleteBtn = document.getElementById('btn-delete-event');
+            const titleEl = document.getElementById('modal-title');
+
+            if (eventId) {
+                const ev = events.find(e => e.id === eventId);
+                if (!ev) return;
+
+                titleEl.textContent = 'Edit Misi / Jadwal';
+                document.getElementById('event-id').value = ev.id;
+                document.getElementById('event-title').value = ev.title;
+                document.getElementById('event-boss').checked = Boolean(ev.isBoss);
+                document.getElementById('event-date').value = ev.date;
+                document.getElementById('event-start').value = ev.start;
+                document.getElementById('event-end').value = ev.end;
+                document.getElementById('event-category').value = ev.category;
+                document.getElementById('event-priority').value = ev.priority || 'medium';
+                document.getElementById('event-location').value = ev.location || '';
+                document.getElementById('event-notes').value = ev.notes || '';
+                deleteBtn.classList.remove('hidden');
+            } else {
+                titleEl.textContent = 'Tambah Misi Baru';
+                document.getElementById('event-form').reset();
+                document.getElementById('event-id').value = '';
+                document.getElementById('event-boss').checked = false;
+                document.getElementById('event-date').value = prefill?.date || formatDateISO(selectedDate);
+                document.getElementById('event-start').value = prefill?.start || '09:00';
+                document.getElementById('event-end').value = prefill?.end || '10:30';
+                deleteBtn.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('event-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveEvent(e) {
+            e.preventDefault();
+            const id = document.getElementById('event-id').value;
+            const title = document.getElementById('event-title').value.trim();
+            const isBoss = document.getElementById('event-boss').checked;
+            const date = document.getElementById('event-date').value;
+            const start = document.getElementById('event-start').value;
+            const end = document.getElementById('event-end').value;
+            const category = document.getElementById('event-category').value;
+            const priority = document.getElementById('event-priority').value;
+            const location = document.getElementById('event-location').value.trim();
+            const notes = document.getElementById('event-notes').value.trim();
+
+            if (timeToMinutes(end) <= timeToMinutes(start)) {
+                showToast('Jam selesai harus lebih akhir dari jam mulai!', 'danger');
+                return;
+            }
+
+            if (id) {
+                const idx = events.findIndex(ev => ev.id === id);
+                if (idx !== -1) {
+                    events[idx] = { ...events[idx], title, isBoss, date, start, end, category, priority, location, notes };
+                    showToast('Perubahan jadwal disimpan', 'success');
+                }
+            } else {
+                events.push({
+                    id: 'evt-' + Date.now(),
+                    title, isBoss, date, start, end, category, priority, location, notes,
+                    completed: false
+                });
+                showToast(isBoss ? 'BOSS FIGHT baru ditambahkan!' : 'Misi baru berhasil dibuat', 'success');
+            }
+
+            playSound('complete');
+            persistEvents();
+            renderCategoryFilters();
+            renderMiniCalendar();
+            renderSchedule();
+            closeModal();
+        }
+
+        function deleteCurrentEvent() {
+            const id = document.getElementById('event-id').value;
+            if (!id) return;
+            events = events.filter(e => e.id !== id);
+            playSound('click');
+            persistEvents();
+            renderCategoryFilters();
+            renderMiniCalendar();
+            renderSchedule();
+            closeModal();
+            showToast('Jadwal dihapus', 'warning');
+        }
+
+        // ==========================================
+        // 12. POMODORO FOCUS TIMER
+        // ==========================================
+        let pomoSeconds = 25 * 60;
+        let pomoInterval = null;
+        let pomoIsWork = true;
+
+        function updatePomoUI() {
+            const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
+            const s = String(pomoSeconds % 60).padStart(2, '0');
+            document.getElementById('pomo-display').textContent = `${m}:${s}`;
+        }
+
+        function togglePomodoro() {
+            const btn = document.getElementById('pomo-toggle-btn');
+            const status = document.getElementById('pomo-status-text');
+            playSound('click');
+
+            if (pomoInterval) {
+                clearInterval(pomoInterval);
+                pomoInterval = null;
+                btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i><span>Lanjut</span>`;
+                status.textContent = 'Timer dijeda';
+            } else {
+                btn.innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5 fill-current"></i><span>Jeda</span>`;
+                status.textContent = pomoIsWork ? 'Fokus penuh sedang berjalan...' : 'Waktu istirahat sejenak...';
+                pomoInterval = setInterval(() => {
+                    if (pomoSeconds > 0) {
+                        pomoSeconds--;
+                        updatePomoUI();
+                    } else {
+                        clearInterval(pomoInterval);
+                        pomoInterval = null;
+                        playSound('alarm');
+                        if (pomoIsWork) addExp(15);
+                        showToast(pomoIsWork ? 'Sesi Fokus Selesai (+15 EXP)! Istirahat 5 menit.' : 'Istirahat selesai! Siap fokus lagi?', 'success');
+                        switchPomodoroMode();
+                    }
+                }, 1000);
+            }
+            lucide.createIcons();
+        }
+
+        function resetPomodoro() {
+            clearInterval(pomoInterval);
+            pomoInterval = null;
+            pomoSeconds = pomoIsWork ? 25 * 60 : 5 * 60;
+            updatePomoUI();
+            document.getElementById('pomo-toggle-btn').innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i><span>Mulai</span>`;
+            document.getElementById('pomo-status-text').textContent = 'Timer di-reset';
+            lucide.createIcons();
+        }
+
+        function switchPomodoroMode() {
+            clearInterval(pomoInterval);
+            pomoInterval = null;
+            pomoIsWork = !pomoIsWork;
+            pomoSeconds = pomoIsWork ? 25 * 60 : 5 * 60;
+            const badge = document.getElementById('pomo-mode-badge');
+            badge.textContent = pomoIsWork ? 'DEEP WORK' : 'SHORT BREAK';
+            updatePomoUI();
+            document.getElementById('pomo-toggle-btn').innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i><span>Mulai</span>`;
+            document.getElementById('pomo-status-text').textContent = pomoIsWork ? 'Mode Fokus 25 Menit' : 'Mode Istirahat 5 Menit';
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 13. COUNTDOWN WIDGET & SIDEBAR TOGGLE
+        // ==========================================
+        let countdownData = {
+            title: 'Turnamen Basket Antar Kampus',
+            date: formatDateISO(new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() + 12))
+        };
+
+        try {
+            const savedCd = localStorage.getItem('grid_schedule_countdown_v3');
+            if (savedCd) countdownData = JSON.parse(savedCd);
+        } catch (e) {}
+
+        function renderCountdown() {
+            document.getElementById('countdown-title').textContent = countdownData.title;
+            const target = new Date(countdownData.date + 'T00:00:00');
+            const todayZero = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate());
+            const diffDays = Math.ceil((target - todayZero) / (1000 * 60 * 60 * 24));
+
+            const daysLabel = diffDays > 0 ? `H-${diffDays}` : diffDays === 0 ? 'HARI INI!' : `H+${Math.abs(diffDays)}`;
+            document.getElementById('countdown-days').textContent = daysLabel;
+
+            const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            document.getElementById('countdown-date-label').textContent = `${target.getDate()} ${monthsShort[target.getMonth()]} ${target.getFullYear()}`;
+        }
+
+        function editCountdown() {
+            document.getElementById('cd-input-title').value = countdownData.title;
+            document.getElementById('cd-input-date').value = countdownData.date;
+            const m = document.getElementById('countdown-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function saveCountdown() {
+            const title = document.getElementById('cd-input-title').value.trim();
+            const date = document.getElementById('cd-input-date').value;
+            if (title && date) {
+                countdownData = { title, date };
+                localStorage.setItem('grid_schedule_countdown_v3', JSON.stringify(countdownData));
+                renderCountdown();
+                playSound('complete');
+                showToast('Target countdown diperbarui', 'success');
+            }
+            const m = document.getElementById('countdown-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        // ==========================================
+        // 14. INITIALIZATION
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const savedTheme = localStorage.getItem('grid_schedule_theme_v3');
+                if (savedTheme) currentTheme = savedTheme;
+            } catch (e) {}
+
+            // Apply theme without triggering click sound on initial load
+            if (currentTheme !== 'cyan') {
+                document.documentElement.setAttribute('data-theme', currentTheme);
+            }
+            ['cyan', 'crimson', 'matrix', 'stealth'].forEach(t => {
+                const btn = document.getElementById(`theme-btn-${t}`);
+                if (btn && t === currentTheme) btn.classList.add('ring-2', 'ring-white', 'scale-110');
+            });
+
+            updateGamificationHUD();
+            renderCategoryFilters();
+            renderMiniCalendar();
+            renderCountdown();
+            updateProgressAndStatus();
+            setView(currentView);
+            renderRadarChart();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
